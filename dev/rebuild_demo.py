@@ -9,7 +9,7 @@ Usage (from the project folder):
 Writing: each file in content/ fills one section, and content/notes/ fills the side panel.
 Supported formatting: blank line between paragraphs, **bold**, *italic*, `code`,
 [link text](https://...), lines starting with "- " (bullets) or "1. " (numbered),
-"## " for a small heading. HTML comments <!-- ... --> are ignored. An empty file keeps the
+"## " for a small heading, markdown tables (header row, then a |---| row). HTML comments <!-- ... --> are ignored. An empty file keeps the
 dashed placeholder (sections) or shows nothing (notes).
 """
 import html
@@ -39,7 +39,12 @@ def markdown(text):
         lines = [l.strip() for l in block.strip().splitlines() if l.strip()]
         if not lines:
             continue
-        if all(re.match(r"[-*] ", l) for l in lines):
+        if len(lines) > 1 and all(l.startswith("|") for l in lines) and re.fullmatch(r"\|[\s:|-]+\|", lines[1]):
+            rows = [[inline(c.strip()) for c in l.strip("|").split("|")] for l in [lines[0], *lines[2:]]]
+            head = "".join(f"<th>{c}</th>" for c in rows[0])
+            body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows[1:])
+            out.append(f'<div style="overflow-x:auto"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+        elif all(re.match(r"[-*] ", l) for l in lines):
             out.append("<ul>" + "".join(f"<li>{inline(l[2:])}</li>" for l in lines) + "</ul>")
         elif all(re.match(r"\d+\. ", l) for l in lines):
             out.append("<ol>" + "".join(f"<li>{inline(l.split(' ', 1)[1])}</li>" for l in lines) + "</ol>")

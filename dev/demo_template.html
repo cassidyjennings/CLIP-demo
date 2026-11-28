@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tiny CLIP: Captions Organizing Images</title>
+<title>Tiny CLIP Demo: Captions Organizing Images</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -41,6 +41,7 @@
   .prose { margin: 14px 0; max-width: 820px; }
   .prose p { margin: 0 0 12px; }
   .prose h3 { margin-top: 18px; }
+  .prose table { font-size: 1rem; margin: 4px 0 16px; }
   .placeholder { margin: 14px 0; border: 2px dashed #C3CCD6; border-radius: 8px; padding: 18px; color: var(--ink-soft); background: var(--wash); font-style: italic; }
 
   table { border-collapse: collapse; font-size: .92rem; }
@@ -184,8 +185,6 @@
     <div class="placeholder">Your text: the models and why each caption type.</div>
 
     <h3>Score</h3>
-    <p class="muted" style="margin:0">For each held-out image, take its 10 nearest images (cosine similarity) and count how many share a detail.
-    Score = (share − chance) / (1 − chance): <b>0</b> is chance, <b>1</b> is every neighbor sharing it.</p>
     <!--SLOT:experiment_scoring-->
     <div class="placeholder">Your text: how the evaluation works and what to look for.</div>
   </div>
