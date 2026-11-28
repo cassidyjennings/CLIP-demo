@@ -1,0 +1,6 @@
+*.npy
+*.pt
+outputs/
+demo_template.html
+.ipynb_checkpoints/
+__pycache__/
