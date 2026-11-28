@@ -3,7 +3,7 @@ To investigate my hypothesis, I needed to isolate the effect of caption content 
 
 One model is trained on each of the caption types, totaling four models. I also compare the models against an untrained baseline. Each model consists of an image encoder and a text encoder that are trained together with a contrastive loss. The following tables describe each encoder's architecture.
 
-## Image encoder
+### Image encoder
 
 | Layer | Operation | Output size |
 |---|---|---|
@@ -16,7 +16,7 @@ One model is trained on each of the caption types, totaling four models. I also 
 
 Sizes are channels × height × width. Each convolution uses a 4×4 kernel, stride 2 and padding 1.
 
-## Text encoder
+### Text encoder
 
 | Step | Operation | Output size |
 |---|---|---|
