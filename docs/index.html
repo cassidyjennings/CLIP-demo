@@ -38,18 +38,21 @@
   details.panel > summary:hover h2 { color: var(--blue); }
   .panel-body { padding: 0 26px 26px; font-size: 1.06rem; }
   .panel-body .muted { font-size: 1rem; }
-  .prose { margin: 14px 0; max-width: 820px; }
+  .prose { margin: 14px 0; }
   .prose p { margin: 0 0 12px; }
   .prose h3 { margin-top: 18px; }
-  .prose table { font-size: 1rem; margin: 4px 0 16px; }
+  .prose table { font-size: 1rem; margin: 4px auto 16px; min-width: min(640px, 100%); }
+  .prose h3:has(+ div > table) { text-align: center; }
+  .centered { text-align: center; }
+  .centered .control-row { justify-content: center; }
   .placeholder { margin: 14px 0; border: 2px dashed #C3CCD6; border-radius: 8px; padding: 18px; color: var(--ink-soft); background: var(--wash); font-style: italic; }
 
   table { border-collapse: collapse; font-size: .92rem; }
   th, td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; }
   th { font-weight: 600; color: var(--ink); }
   code, .mono { font-family: ui-monospace, Consolas, monospace; font-size: .88em; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
-  .samples { display: grid; grid-template-columns: repeat(6, minmax(0, 136px)); gap: 16px; justify-content: center; margin: 8px 0 4px; }
-  @media (max-width: 760px) { .samples { grid-template-columns: repeat(3, minmax(0, 136px)); } }
+  .samples { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin: 8px 0 4px; }
+  @media (max-width: 760px) { .samples { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .sample canvas { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 6px; image-rendering: pixelated; display: block; }
   .sample div { font-size: .86rem; line-height: 1.35; margin-top: 6px; color: var(--ink-soft); }
   .captions { width: 100%; font-size: 1rem; }
@@ -127,11 +130,12 @@
   #tip canvas { width: 76px; height: 76px; image-rendering: pixelated; display: block; border-radius: 4px; margin-bottom: 5px; }
 
   /* More results */
-  .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .chart-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+  .chart-grid > .chart { flex: 1 1 300px; max-width: 440px; }
   .chart svg { width: 100%; display: block; cursor: ns-resize; user-select: none; }
   .chart-title small { font-weight: 400; color: var(--ink-soft); }
   .chart-title { font-weight: 600; color: var(--ink); font-size: .95rem; display: flex; align-items: center; gap: 8px; }
-  .heat { border-collapse: separate; border-spacing: 6px; font-size: 1.08rem; }
+  .heat { border-collapse: separate; border-spacing: 6px; font-size: 1.08rem; margin: 0 auto; }
   .heat th, .heat td { border: 0; text-align: center; }
   .heat thead th { font-weight: 600; padding: 4px 10px; }
   .heat tbody th { text-align: right; padding-right: 14px; font-weight: 500; }
@@ -144,6 +148,22 @@
   footer { margin-top: 12px; }
   .refs li { margin: 6px 0; }
   footer pre { white-space: pre-wrap; font-size: .75rem; color: var(--ink-soft); }
+
+  /* Spacing between written text, figures, tables and sections */
+  details.panel { margin-bottom: 24px; }
+  .panel-body { padding: 2px 28px 28px; }
+  .panel-body h3 { margin: 38px 0 14px; }
+  .panel-body > h3:first-child, .panel-body > .centered:first-child h3 { margin-top: 8px; }
+  .panel-body .prose, .panel-body .placeholder { margin: 20px 0; }
+  .panel-body .prose:first-child, .panel-body .placeholder:first-child { margin-top: 8px; }
+  .prose > :last-child { margin-bottom: 0; }
+  .prose table { margin: 6px auto 18px; }
+  .samples { margin: 8px 0 22px; row-gap: 18px; }
+  .captions { margin: 2px 0 22px; }
+  .heat { margin: 10px auto 16px; }
+  .control-row { margin: 6px 0 16px; }
+  .model-legend { margin: 6px 0 10px; }
+  .chart-grid { margin: 6px 0 4px; row-gap: 22px; }
 </style>
 </head>
 <body>
@@ -151,7 +171,7 @@
 
 <header class="hero">
   <h1>Tiny CLIP: Captions Organizing Images</h1>
-  <p class="claim"><b>Hypothesis:</b> captions determine which details organize a model's image representation.</p>
+  <p class="claim"><b>Hypothesis:</b> In a CLIP-style model trained with contrastive learning, the content of the captions determines which image details organize the model's image representations.</p>
   <p id="quick" class="banner" hidden><b>Quick test build.</b> Models were barely trained; numbers are meaningless.</p>
 </header>
 
@@ -211,10 +231,12 @@
 <details class="panel" style="margin-top:36px">
   <summary><h2>More results</h2></summary>
   <div class="panel-body">
+    <div class="centered">
     <h3>Final scores</h3>
     <div class="control-row"><div><span class="group-label">Layer</span><div class="seg layer-seg"></div></div></div>
     <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
     <p class="muted" id="heatNote"></p>
+    </div>
 
     <h3>Final scores by layer</h3>
     <div class="control-row">
@@ -660,7 +682,7 @@ function renderInspect() {
   }
   // point view
   const i = state.view.i, t = S.sample[i], [shape, color, pos] = labelOf(t);
-  inspect.appendChild(head('One image, every layer', `${TRAINED.find(m => m.key === state.model).name} captions, epoch ${ei}`));
+  inspect.appendChild(head(`Image #${i + 1} across each layer`, `${TRAINED.find(m => m.key === state.model).name} captions, epoch ${ei}`));
   const ph = document.createElement('div'); ph.className = 'point-head';
   ph.appendChild(thumb(t, 72));
   ph.insertAdjacentHTML('beforeend', `<div class="chips stacked">
@@ -861,7 +883,7 @@ function buildMore() {
   });
   attachZoom($('layerCharts')); attachZoom($('epochCharts'));
   const seeds = D.seeds.length;
-  $('heatNote').textContent = `Scores on all ${fmtCount(D.labels.length)} held-out images${seeds > 1 ? `, averaged over ${seeds} seeds with the lowest and highest underneath` : ''}. Outlined cells are details the model's captions mention. Position scores 1.00 even on raw pixels, so that column can only show a model losing it.`;
+  $('heatNote').textContent = `Scores on all ${fmtCount(D.labels.length)} held-out images${seeds > 1 ? `, averaged over ${seeds} seeds with the lowest and highest underneath` : ''}. Outlined cells are details the model's captions mention.`;
   $('trainNote').textContent = `Seed ${S.seed}. Every model starts from the same untrained network at epoch 0.`;
   renderMore();
 }
