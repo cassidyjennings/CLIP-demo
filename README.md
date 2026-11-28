@@ -1,10 +1,10 @@
-# Tiny CLIP Demo - MIT 6.796 Mini-Project
+# Tiny CLIP Demo - MIT 6.7960 Mini-Project
 
 A tiny CLIP-style model, trained from scratch on images of colored shapes, to investigate whether
 **captions determine which details organize a model's image representation.**
 
 To test this hypothesis, I trained four models with identical architectures on the same training dataset of 30,000 images.
-The models differ in what the caption associated with the images describe; the first describes only the shape of the object,
+The models differ in what the captions associated with the images describe; the first describes only the shape of the object,
 the second only the object's color, the third only the object's position, and the fourth describes all three features. I also
 compared these models with an untrained network. For each of the 5,000 held-out images, I checked whether its nearest neighbors 
 share its shape, color and position, after each convolution layer and at the final output.
