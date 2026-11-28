@@ -1,2 +1,2 @@
 <!-- Appears in: Experiment section, under the dataset images. Write below this line. Leave empty to show nothing. -->
-
+The data used in my experiment is the [shape dataset from Homework 4](https://github.com/surajrdy/hw4-dataset). The dataset contains 64,000 images of a single colored shape on a black background. Circles, squares, and triangles are split nearly evenly, as are the eight color labels. The shapes also vary in center coordinate, size, and (for squares and triangles) orientation. For this project, I converted each shape's center coordinate into a quadrant label, and I filtered out images whose shape center lay close to a midline. This left me with 35,615 images, and I used 30,000 of them for training and 5,000 for evaluation.
