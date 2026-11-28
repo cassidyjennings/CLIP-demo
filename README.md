@@ -1,11 +1,13 @@
-# CLIP-demo
+# CLIP-demo - MIT 6.796 Mini-Project
 
-A tiny CLIP-style model, trained from scratch on colored shapes, to test one claim:
+A tiny CLIP-style model, trained from scratch on images of colored shapes, to investigate whether
 **captions determine which details organize a model's image representation.**
 
-Each model sees the same images with a different kind of caption (shape only, color only, position only, or all three)
-and is compared with an untrained network. For every held-out image we check whether its nearest neighbors share its
-shape, color and position, after each convolution layer and at the final output.
+To test this hypothesis, I trained four models with identical architectures on the same training dataset of 30,000 images.
+The models differ in what the caption associated with the images describe; the first describes only the shape of the object,
+the second only the object's color, the third only the object's position, and the fourth describes all three features. I also
+compared these models with an untrained network. For each of the 5,000 held-out images, I checked whether its nearest neighbors 
+share its shape, color and position, after each convolution layer and at the final output.
 
 ## Files
 
@@ -23,5 +25,5 @@ Open the notebook in Colab, choose a T4 GPU, and run all cells. Weights and resu
 ## Data
 
 `Shapes.Dataset.Fall.2026` from [surajrdy/hw4-dataset](https://github.com/surajrdy/hw4-dataset), MIT License,
-Copyright (c) 2026 Suraj. The notebook downloads it; it is not stored in this repository. The demo embeds
-5,000 of its images and includes the full license notice.
+Copyright (c) 2026 Suraj. The notebook downloads it in the session, but it is not stored in this repository. 
+The demo embeds and displays 5,000 of its images and restates the full license notice at the bottom.
