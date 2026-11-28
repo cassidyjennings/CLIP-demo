@@ -14,6 +14,7 @@ shape, color and position, after each convolution layer and at the final output.
 | `caption_clip.ipynb` | Colab notebook: data, models, contrastive loss, training, scoring, demo export |
 | `results/demo.html` | Interactive demo (open in a browser, works offline) |
 | `results/results.json` | Scores and nearest neighbors from the 3-seed run |
+| `dev/notebook_source.py`, `dev/demo_template.html` | Editable sources; `python dev/build_notebook.py` rebuilds the notebook from them |
 
 ## Run
 

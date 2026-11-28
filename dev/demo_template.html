@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny CLIP: Captions Organizing Images</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #1F5FA8; --ochre: #D4881E; --crimson: #A8324A; --green: #1E9A6C;
+    --ink: #16304D; --ink-soft: #5A6878; --line: #DDE3EA; --wash: #F4F6F9; --bg: #ffffff;
+    --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
+  .page { max-width: 1180px; margin: 0 auto; padding: 0 16px 64px; }
+  h1, h2, h3 { font-family: var(--serif); color: var(--ink); font-weight: 650; letter-spacing: -0.01em; }
+  h1 { font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.08; margin: 0 0 12px; }
+  h2 { font-size: 1.6rem; margin: 0; }
+  h3 { font-size: 1.1rem; margin: 22px 0 8px; font-weight: 500; }
+  .hero { padding: 56px 0 28px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
+  .claim { font-size: 1.2rem; color: var(--ink); max-width: 760px; margin: 0; }
+  .claim b { font-family: var(--serif); font-weight: 650; color: var(--blue); }
+  .muted { color: var(--ink-soft); font-size: .9rem; }
+  .banner { background: #FBF3E6; border: 1px solid #EBCF9F; padding: 10px 14px; margin: 16px 0 0; border-radius: 8px; }
+
+  details.panel { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 18px; background: #fff; }
+  details.panel > summary { list-style: none; cursor: pointer; padding: 18px 22px; display: flex; align-items: center; gap: 12px; }
+  details.panel > summary::-webkit-details-marker { display: none; }
+  details.panel > summary::before { content: ''; width: 9px; height: 9px; border-right: 2px solid var(--blue); border-bottom: 2px solid var(--blue); transform: rotate(-45deg); transition: transform .2s; flex: none; }
+  details.panel[open] > summary::before { transform: rotate(45deg); }
+  details.panel > summary:hover h2 { color: var(--blue); }
+  .panel-body { padding: 0 22px 22px; }
+  .placeholder { margin: 14px 0; border: 2px dashed #C3CCD6; border-radius: 8px; padding: 18px; color: var(--ink-soft); background: var(--wash); font-style: italic; }
+
+  table { border-collapse: collapse; font-size: .92rem; }
+  th, td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { font-weight: 600; color: var(--ink); }
+  code, .mono { font-family: ui-monospace, Consolas, monospace; font-size: .88em; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+  .sample canvas { width: 100%; aspect-ratio: 1; border-radius: 4px; image-rendering: pixelated; display: block; }
+  .sample div { font-size: .74rem; line-height: 1.3; margin-top: 4px; color: var(--ink-soft); }
+
+  /* Results */
+  .results-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 40px 0 6px; }
+  .toolbar { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96); backdrop-filter: blur(4px); padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; }
+  .group-label { font: 500 .95rem var(--serif); font-style: italic; color: var(--ink-soft); margin-right: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--wash); }
+  .seg button { font: 500 .9rem var(--sans); color: var(--ink); border: 0; background: transparent; padding: 6px 13px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+  .seg button:hover { color: var(--blue); }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(22,48,77,.25); }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .epoch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .play { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--blue); color: #fff; cursor: pointer; display: grid; place-items: center; }
+  .play:hover { background: var(--ink); }
+  input[type=range] { accent-color: var(--blue); width: min(200px, 48vw); }
+  .epoch-label { font-variant-numeric: tabular-nums; min-width: 132px; }
+  .epoch-label b { color: var(--ink); }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 0 4px; align-items: center; }
+  .keys { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .key { border: 1px solid transparent; background: none; border-radius: 6px; padding: 3px 6px; cursor: pointer; font: .82rem var(--sans); color: var(--ink); display: inline-flex; align-items: center; gap: 5px; }
+  .key:hover, .key:focus-visible, .key.on { border-color: var(--blue); background: var(--wash); outline: none; }
+  .key svg { display: block; }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 10px; align-items: start; }
+  @media (max-width: 920px) { .stage { grid-template-columns: 1fr; } }
+  .stack-wrap { position: relative; }
+  #stack { width: 100%; display: block; }
+  .inspect { border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-height: 420px; background: #fff; position: sticky; top: 140px; max-height: calc(100vh - 156px); overflow-y: auto; }
+  @media (max-width: 920px) { .inspect { position: static; max-height: none; } }
+  .inspect-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .inspect-head h3 { margin: 0; font-size: 1.25rem; }
+  .close { border: 1px solid var(--line); background: #fff; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; color: var(--ink); font-size: 1.1rem; line-height: 1; }
+  .close:hover { border-color: var(--blue); color: var(--blue); }
+  .hint-list { list-style: none; padding: 0; margin: 40px 0 0; display: grid; gap: 14px; }
+  .hint-list li { display: flex; gap: 12px; align-items: center; color: var(--ink-soft); }
+  .hint-icon { width: 34px; height: 34px; border-radius: 8px; background: var(--wash); display: grid; place-items: center; color: var(--blue); font-weight: 600; flex: none; }
+  #layerCanvas { width: 100%; max-width: 480px; display: block; margin: 0 auto; }
+
+  .bars { display: grid; grid-template-columns: 70px 1fr 44px; gap: 6px 10px; align-items: center; font-size: .85rem; }
+  .bar-track { height: 9px; background: #E8ECF1; border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width .25s; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+  .subhead { font: 500 1rem var(--serif); color: var(--ink); margin: 18px 0 8px; }
+
+  .strip { display: flex; flex-wrap: wrap; gap: 6px; }
+  .thumb { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .thumb canvas { border-radius: 3px; image-rendering: pixelated; display: block; }
+  .dots { display: flex; gap: 3px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .rows { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 58px 1fr 92px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .row-name { font-weight: 600; color: var(--ink); font-size: .85rem; }
+  .mini { display: grid; grid-template-columns: 1fr 26px; gap: 2px 6px; align-items: center; font-size: .72rem; }
+  .point-head { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+  .point-head canvas { border-radius: 6px; image-rendering: pixelated; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--wash); border-radius: 999px; padding: 3px 10px; font-size: .82rem; display: inline-flex; align-items: center; gap: 6px; }
+
+  #tip { position: fixed; pointer-events: none; z-index: 20; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(22,48,77,.18); border-radius: 8px; padding: 8px; display: none; font-size: .8rem; }
+  #tip canvas { width: 76px; height: 76px; image-rendering: pixelated; display: block; border-radius: 4px; margin-bottom: 5px; }
+
+  /* More results */
+  .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .chart svg { width: 100%; display: block; cursor: ns-resize; user-select: none; }
+  .chart-title small { font-weight: 400; color: var(--ink-soft); }
+  .chart-title { font-weight: 600; color: var(--ink); font-size: .95rem; display: flex; align-items: center; gap: 8px; }
+  .heat td, .heat th { text-align: center; }
+  .heat td { font-variant-numeric: tabular-nums; min-width: 92px; }
+  .heat td.captioned { box-shadow: inset 0 0 0 2px var(--ink); }
+  .heat small { display: block; color: var(--ink-soft); font-size: .72rem; }
+  .model-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .85rem; margin: 6px 0 4px; }
+  .model-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); }
+  footer pre { white-space: pre-wrap; font-size: .75rem; color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <h1>Tiny CLIP: Captions organizing Images</h1>
+  <p class="claim"><b>Hypothesis:</b> captions determine which details organize a model's image representation.</p>
+  <p id="quick" class="banner" hidden><b>Quick test build.</b> Models were barely trained; numbers are meaningless.</p>
+</header>
+
+<details class="panel" open>
+  <summary><h2>Background</h2></summary>
+  <div class="panel-body">
+    <!-- WRITE: background (deep learning as representation learning; what CLIP is). -->
+    <div class="placeholder">Your text: deep learning as representation learning, and how CLIP learns a shared image–text space.</div>
+  </div>
+</details>
+
+<details class="panel" open>
+  <summary><h2>Experiment</h2></summary>
+  <div class="panel-body">
+    <!-- WRITE: overview of the experiment and how training worked (sizes, epochs, seeds). -->
+    <div class="placeholder">Your text: overview and how training worked.</div>
+
+    <h3>Dataset</h3>
+    <div class="samples" id="samples"></div>
+    <!-- WRITE: about the dataset. -->
+    <div class="placeholder">Your text: the dataset and its labels.</div>
+
+    <h3>Caption types</h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Model</th><th>Example caption</th><th>Distinct captions</th></tr></thead>
+        <tbody id="captionTable"></tbody>
+      </table>
+    </div>
+    <!-- WRITE: about the models and captions. -->
+    <div class="placeholder">Your text: the models and why each caption type.</div>
+
+    <h3>Score</h3>
+    <p class="muted" style="margin:0">For each held-out image, take its 10 nearest images (cosine similarity) and count how many share a detail.
+    Score = (share − chance) / (1 − chance): <b>0</b> is chance, <b>1</b> is every neighbor sharing it.</p>
+    <!-- WRITE: how to read the results. -->
+    <div class="placeholder">Your text: how the evaluation works and what to look for.</div>
+  </div>
+</details>
+
+<section>
+  <div class="results-head">
+    <h2>Results</h2>
+    <span class="muted" id="stackNote"></span>
+  </div>
+
+  <div class="toolbar">
+    <div><span class="group-label">Captions</span><div class="seg" id="modelSeg"></div></div>
+    <div class="epoch">
+      <button class="play" id="play" aria-label="Play training"></button>
+      <input type="range" id="epoch" min="0" step="1" aria-label="Epoch">
+      <span class="epoch-label" id="epochLabel"></span>
+    </div>
+  </div>
+  <div class="legend-row" id="legend"></div>
+
+  <div class="stage">
+    <div class="stack-wrap"><canvas id="stack" aria-label="Layer stack: 2D map of 48 images at each layer"></canvas></div>
+    <aside class="inspect" id="inspect" aria-live="polite"></aside>
+  </div>
+</section>
+
+<details class="panel" style="margin-top:36px">
+  <summary><h2>More results</h2></summary>
+  <div class="panel-body">
+    <div style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center">
+      <div><span class="group-label">Layer</span><div class="seg" id="layerSeg"></div></div>
+      <div><span class="group-label">Y axis</span><div class="seg" id="ySeg"><button data-fit="0">0 to 1</button><button data-fit="1">Fit to data</button></div></div>
+    </div>
+    <p class="muted">Drag up or down on a chart to zoom into part of its y axis. Double-click to reset.</p>
+
+    <h3>Final scores at this layer</h3>
+    <p class="muted" id="heatNote"></p>
+    <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
+    <p class="muted"><b>Position</b> scores 1.00 even on raw pixels, so this column can only show a model losing it.</p>
+
+    <h3>Final scores by layer</h3>
+    <div class="model-legend" id="modelLegend"></div>
+    <div class="chart-grid" id="layerCharts"></div>
+
+    <h3>Scores during training, at this layer</h3>
+    <p class="muted" id="trainNote"></p>
+    <div class="model-legend" id="trainLegend"></div>
+    <div class="chart-grid" id="epochCharts"></div>
+  </div>
+</details>
+
+<footer>
+  <h3>Data credit</h3>
+  <p class="muted">Shape images: <i>Shapes.Dataset.Fall.2026</i> from github.com/surajrdy/hw4-dataset, used under the MIT License.</p>
+  <details><summary class="muted">License text</summary>
+<pre>MIT License
+
+Copyright (c) 2026 Suraj
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+  </details>
+</footer>
+</div>
+
+<div id="tip"></div>
+
+<script>
+const D = /*DATA*/null;
+if (!D) {
+  document.querySelector('.page').innerHTML = '<h1>Demo template</h1><p>This file has no results in it. Open the <code>demo.html</code> the notebook builds, or <code>outputs/preview_demo.html</code> for a quick-test preview.</p>';
+  throw new Error('Template opened without data');
+}
+const C = {blue: '#1F5FA8', ochre: '#D4881E', crimson: '#A8324A', green: '#1E9A6C', ink: '#16304D', grey: '#8C96A3'};
+const DETAILS = ['shape', 'color', 'position'];
+const DETAIL_COLOR = {shape: C.blue, color: C.ochre, position: C.crimson};
+const MODELS = [
+  {key: 'shape', name: 'Shape only', short: 'Shape', color: C.blue, dash: '', example: 'a triangle', captioned: ['shape'], count: 3},
+  {key: 'color', name: 'Color only', short: 'Color', color: C.ochre, dash: '6 3', example: 'a red object', captioned: ['color'], count: 8},
+  {key: 'position', name: 'Position only', short: 'Position', color: C.crimson, dash: '2 3', example: 'an object in the top left', captioned: ['position'], count: 4},
+  {key: 'all', name: 'All three', short: 'All three', color: C.green, dash: '9 3 2 3', example: 'a red triangle in the top left', captioned: DETAILS, count: 96},
+  {key: 'untrained', name: 'Untrained', short: 'Untrained', color: C.grey, dash: '4 4', example: '—', captioned: [], count: 0},
+];
+const TRAINED = MODELS.slice(0, 4);
+// Typical pixel color of each color label in the dataset (median, measured from the images).
+const SWATCH = ['rgb(9,144,119)', 'rgb(50,112,206)', 'rgb(106,92,207)', 'rgb(206,78,153)', 'rgb(203,83,91)', 'rgb(199,89,48)', 'rgb(92,116,12)', 'rgb(10,159,35)'];
+const ARROW = ['↖', '↗', '↙', '↘'];
+const DIRS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+const S = D.stack, N = S.sample.length, L = D.layers.length, E = S.epochs;
+const $ = id => document.getElementById(id);
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+const labelOf = t => D.labels[t];
+const describe = t => DETAILS.map((a, k) => D.attributes[a][labelOf(t)[k]]);
+const fmtCount = n => n.toLocaleString('en-US');
+
+const state = {model: 'shape', epoch: E - 1, playing: false, hover: null, view: null, filter: null, lockedFilter: null, moreLayer: L - 1, yFit: false};
+const shownEpoch = () => Math.round(state.epoch);
+const atlas = new Image();
+
+/* ---------- drawing helpers ---------- */
+function thumb(t, size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  c.style.width = c.style.height = size + 'px';
+  const col = t % D.atlasColumns, row = Math.floor(t / D.atlasColumns);
+  c.getContext('2d').drawImage(atlas, col * 64, row * 64, 64, 64, 0, 0, 64, 64);
+  c.setAttribute('role', 'img');
+  c.setAttribute('aria-label', describe(t).join(', '));
+  return c;
+}
+
+function glyphPath(ctx, shape, x, y, r) {
+  ctx.beginPath();
+  if (shape === 0) ctx.arc(x, y, r, 0, Math.PI * 2);
+  else if (shape === 1) ctx.rect(x - r * 0.86, y - r * 0.86, r * 1.72, r * 1.72);
+  else { ctx.moveTo(x, y - r * 1.12); ctx.lineTo(x + r * 1.05, y + r * 0.72); ctx.lineTo(x - r * 1.05, y + r * 0.72); ctx.closePath(); }
+}
+
+function drawGlyph(ctx, x, y, r, t, alpha = 1, ring = null) {
+  const [shape, color, pos] = labelOf(t);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (ring) {
+    ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2);
+    ctx.fillStyle = ring.fill || 'transparent'; ctx.fill();
+    ctx.lineWidth = ring.width || 2.5; ctx.strokeStyle = ring.color; ctx.stroke();
+  }
+  glyphPath(ctx, shape, x, y, r);
+  ctx.fillStyle = SWATCH[color]; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+  // Position: short arrow pointing toward the image quarter the shape is in.
+  const [dx, dy] = DIRS[pos], k = Math.SQRT1_2;
+  const a0 = r * 1.15, len = Math.max(4, r * 0.95), a1 = a0 + len;
+  const ex = x + dx * k * a1, ey = y + dy * k * a1, head = Math.max(2.4, r * 0.45);
+  ctx.beginPath();
+  ctx.moveTo(x + dx * k * a0, y + dy * k * a0); ctx.lineTo(ex, ey);
+  ctx.moveTo(ex, ey); ctx.lineTo(ex - dx * head, ey);
+  ctx.moveTo(ex, ey); ctx.lineTo(ex, ey - dy * head);
+  ctx.lineWidth = Math.max(1.1, r * 0.2); ctx.lineCap = 'round'; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.restore();
+}
+
+function setupCanvas(canvas, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/* ---------- stack data access ---------- */
+const extentCache = {};
+function extent(model, l) {
+  const key = model + l;
+  if (!(key in extentCache)) {
+    // Scale to the 95th percentile so one far point does not squeeze the rest; points beyond are pinned to the edge.
+    const values = [];
+    for (const ep of S.models[model].coords) for (const p of ep[l]) values.push(Math.abs(p[0]), Math.abs(p[1]));
+    values.sort((a, b) => a - b);
+    extentCache[key] = (values[Math.floor(values.length * 0.95)] || 1) * 1.1;
+  }
+  return extentCache[key];
+}
+function uv(model, e, l, i) {
+  const coords = S.models[model].coords, e0 = Math.floor(e), e1 = Math.min(e0 + 1, E - 1), t = e - e0;
+  const a = coords[e0][l][i], b = coords[e1][l][i], ext = extent(model, l);
+  const pin = v => Math.max(-0.97, Math.min(0.97, v));
+  return [pin((a[0] + (b[0] - a[0]) * t) / ext), pin((a[1] + (b[1] - a[1]) * t) / ext)];
+}
+const stepScores = (model, e, l) => S.models[model].scores[e][l];
+const matchesFilter = i => {
+  const f = state.filter || state.lockedFilter;
+  return !f || labelOf(S.sample[i])[f.k] === f.v;
+};
+
+/* ---------- layer stack ---------- */
+const stack = $('stack');
+let G = null;
+function stackGeometry() {
+  const W = stack.parentElement.clientWidth;
+  const labelW = Math.min(150, W * 0.3);
+  const w = Math.min(230, (W - labelW - 30) / 2), h = w * 0.36, gap = h * 2.1;
+  const top = 26 + h, cy = D.layers.map((_, l) => top + (L - 1 - l) * gap);
+  return {W, H: top + (L - 1) * gap + h + 26, w, h, cx: 14 + w, cy, labelX: 14 + 2 * w + 22, r: Math.max(3.4, w / 46)};
+}
+const toScreen = (l, [u, v]) => [G.cx + (u + v) * G.w / 2, G.cy[l] + (u - v) * G.h / 2];
+const inPlane = (l, x, y) => Math.abs(x - G.cx) / G.w + Math.abs(y - G.cy[l]) / G.h <= 1;
+
+function focusPoint() {
+  if (state.hover && state.hover.type === 'point') return state.hover.i;
+  if (state.view && state.view.type === 'point') return state.view.i;
+  if (state.view && state.view.type === 'layer' && state.view.picked !== null) return state.view.picked;
+  return null;
+}
+
+function drawStack() {
+  G = stackGeometry();
+  const ctx = setupCanvas(stack, G.W, G.H);
+  const e = state.epoch, model = state.model, ei = shownEpoch();
+  const focus = focusPoint();
+  const pickedLayer = state.view && state.view.type === 'layer' ? state.view.l : null;
+  const hoverPlane = state.hover && state.hover.type === 'plane' ? state.hover.l : null;
+  const neighborSet = new Set(pickedLayer !== null && state.view.picked !== null ? S.models[model].local[ei][pickedLayer][state.view.picked] : []);
+  const pts = D.layers.map((_, l) => Array.from({length: N}, (_, i) => toScreen(l, uv(model, e, l, i))));
+
+  // planes, bottom (conv1) to top (output)
+  for (let l = 0; l < L; l++) {
+    const cx = G.cx, cy = G.cy[l];
+    ctx.beginPath();
+    ctx.moveTo(cx - G.w, cy); ctx.lineTo(cx, cy - G.h); ctx.lineTo(cx + G.w, cy); ctx.lineTo(cx, cy + G.h); ctx.closePath();
+    const hot = l === hoverPlane, picked = l === pickedLayer;
+    ctx.fillStyle = hot ? 'rgba(31,95,168,0.10)' : picked ? 'rgba(168,50,74,0.05)' : 'rgba(244,246,249,0.9)';
+    ctx.fill();
+    ctx.lineWidth = hot || picked ? 2.6 : 1.2;
+    ctx.strokeStyle = picked ? C.crimson : hot ? C.blue : 'rgba(22,48,77,0.45)';
+    ctx.stroke();
+
+    // label + live score bars
+    const sc = stepScores(model, ei, l);
+    ctx.fillStyle = picked ? C.crimson : hot ? C.blue : C.ink;
+    ctx.font = '600 13px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+    ctx.fillText(D.layers[l], G.labelX, cy - 14);
+    const bw = Math.min(80, G.W - G.labelX - 60);
+    DETAILS.forEach((a, k) => {
+      const y = cy - 6 + k * 11;
+      ctx.fillStyle = '#E8ECF1'; ctx.fillRect(G.labelX, y, bw, 5);
+      ctx.fillStyle = DETAIL_COLOR[a]; ctx.fillRect(G.labelX, y, bw * clamp01(sc[a]), 5);
+      if (l === L - 1) {   // key, on the top layer only
+        ctx.fillStyle = '#6E7C8C'; ctx.font = '9.5px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+        ctx.fillText(a, G.labelX + bw + 6, y + 5);
+      }
+    });
+    if (l === L - 1) {
+      ctx.fillStyle = '#6E7C8C'; ctx.font = 'italic 11px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+      ctx.fillText('Score', G.labelX, cy - 30);
+    }
+  }
+
+  // paths of each image through the layers
+  for (let i = 0; i < N; i++) {
+    const isFocus = i === focus;
+    if (focus !== null && !isFocus) continue;
+    if (focus === null && !matchesFilter(i)) continue;
+    ctx.beginPath();
+    pts.forEach((p, l) => l ? ctx.lineTo(p[i][0], p[i][1]) : ctx.moveTo(p[i][0], p[i][1]));
+    ctx.lineWidth = isFocus ? 2.4 : 0.8;
+    ctx.strokeStyle = isFocus ? (state.hover && state.hover.i === i ? C.blue : C.crimson) : 'rgba(22,48,77,0.10)';
+    ctx.setLineDash(isFocus ? [] : [2, 3]);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // points
+  for (let l = 0; l < L; l++) {
+    for (let i = 0; i < N; i++) {
+      const [x, y] = pts[l][i];
+      let alpha = matchesFilter(i) ? 1 : 0.12, ring = null, r = G.r;
+      if (focus !== null && i !== focus && !(l === pickedLayer && neighborSet.has(i))) alpha = Math.min(alpha, 0.28);
+      if (l === pickedLayer && neighborSet.has(i)) ring = {color: C.ochre, width: 2.4};
+      if (i === focus) { r = G.r * 1.5; ring = {color: state.hover && state.hover.i === i ? C.blue : C.crimson, width: 2.4, fill: 'rgba(255,255,255,0.9)'}; alpha = 1; }
+      drawGlyph(ctx, x, y, r, S.sample[i], alpha, ring);
+    }
+  }
+  return pts;
+}
+
+let stackPts = null;
+function redrawStack() { stackPts = drawStack(); }
+
+function stackHit(x, y) {
+  let best = null, bestD = Math.max(8, G.r + 4);
+  for (let l = L - 1; l >= 0; l--) for (let i = 0; i < N; i++) {
+    const d = Math.hypot(stackPts[l][i][0] - x, stackPts[l][i][1] - y);
+    if (d < bestD) { bestD = d; best = {type: 'point', i, l}; }
+  }
+  if (best) return best;
+  for (let l = L - 1; l >= 0; l--) if (inPlane(l, x, y)) return {type: 'plane', l};
+  return null;
+}
+
+stack.addEventListener('mousemove', ev => {
+  const rect = stack.getBoundingClientRect();
+  const hit = stackHit(ev.clientX - rect.left, ev.clientY - rect.top);
+  stack.style.cursor = hit ? 'pointer' : 'default';
+  setHover(hit, ev);
+});
+stack.addEventListener('mouseleave', () => setHover(null));
+stack.addEventListener('click', ev => {
+  const rect = stack.getBoundingClientRect();
+  const hit = stackHit(ev.clientX - rect.left, ev.clientY - rect.top);
+  if (!hit) return;
+  state.view = hit.type === 'point' ? {type: 'point', i: hit.i} : {type: 'layer', l: hit.l, picked: null};
+  renderInspect(); redrawStack();
+});
+
+function sameHover(a, b) { return a === b || (a && b && a.type === b.type && a.i === b.i && a.l === b.l); }
+function setHover(hit, ev) {
+  if (!sameHover(state.hover, hit)) { state.hover = hit; redrawStack(); if (state.view && state.view.type === 'layer') drawLayerCanvas(); }
+  if (hit && hit.type === 'point' && ev) showTip(S.sample[hit.i], ev); else hideTip();
+}
+
+/* ---------- tooltip ---------- */
+const tip = $('tip');
+function showTip(t, ev) {
+  const [shape, color, pos] = labelOf(t);
+  tip.replaceChildren(thumb(t, 76));
+  const text = document.createElement('div');
+  text.innerHTML = `<b>${D.attributes.color[color]} ${D.attributes.shape[shape]}</b><br>${ARROW[pos]} ${D.attributes.position[pos]}`;
+  tip.appendChild(text);
+  tip.style.display = 'block';
+  const x = Math.min(ev.clientX + 16, innerWidth - 120), y = Math.min(ev.clientY + 16, innerHeight - 140);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+
+/* ---------- inspector ---------- */
+const inspect = $('inspect');
+function closeButton() {
+  const b = document.createElement('button');
+  b.className = 'close'; b.setAttribute('aria-label', 'Close'); b.textContent = '×';
+  b.onclick = () => { state.view = null; renderInspect(); redrawStack(); };
+  return b;
+}
+function head(title, sub) {
+  const h = document.createElement('div');
+  h.className = 'inspect-head';
+  h.innerHTML = `<div><h3>${title}</h3><div class="muted">${sub}</div></div>`;
+  h.appendChild(closeButton());
+  return h;
+}
+function scoreBars(sc) {
+  const box = document.createElement('div');
+  box.className = 'bars';
+  DETAILS.forEach(a => {
+    box.insertAdjacentHTML('beforeend', `<span>${a}</span><div class="bar-track"><div class="bar-fill" style="width:${clamp01(sc[a]) * 100}%;background:${DETAIL_COLOR[a]}"></div></div><span class="num">${sc[a].toFixed(2)}</span>`);
+  });
+  return box;
+}
+function sharedDots(t, ref) {
+  const d = document.createElement('div');
+  d.className = 'dots';
+  DETAILS.forEach((a, k) => {
+    const same = labelOf(t)[k] === labelOf(ref)[k];
+    const s = document.createElement('span');
+    s.className = 'dot';
+    s.title = `${a}: ${same ? 'same' : 'different'}`;
+    s.style.background = same ? DETAIL_COLOR[a] : 'transparent';
+    s.style.boxShadow = `inset 0 0 0 1.5px ${same ? DETAIL_COLOR[a] : '#C3CCD6'}`;
+    d.appendChild(s);
+  });
+  return d;
+}
+function dotKey() {
+  const k = document.createElement('div');
+  k.className = 'chips';
+  k.style.margin = '6px 0 10px';
+  DETAILS.forEach(a => k.insertAdjacentHTML('beforeend', `<span class="chip"><span class="dot" style="background:${DETAIL_COLOR[a]}"></span>same ${a}</span>`));
+  k.insertAdjacentHTML('beforeend', `<span class="chip"><span class="dot" style="box-shadow:inset 0 0 0 1.5px #C3CCD6"></span>different</span>`);
+  return k;
+}
+
+function renderInspect() {
+  hideTip();
+  inspect.replaceChildren();
+  const ei = shownEpoch();
+  if (!state.view) {
+    inspect.innerHTML = `<h3 style="margin:0">Inspect</h3>
+      <ul class="hint-list">
+        <li><span class="hint-icon">▱</span><span>Click a <b>layer</b> to open its map</span></li>
+        <li><span class="hint-icon">●</span><span>Click a <b>point</b> to follow one image through every layer</span></li>
+        <li><span class="hint-icon">▶</span><span>Press <b>play</b> to watch training from epoch 0</span></li>
+        <li><span class="hint-icon">↗</span><span>Hover a <b>legend item</b> to highlight matching images</span></li>
+      </ul>`;
+    return;
+  }
+  if (state.view.type === 'layer') {
+    const l = state.view.l;
+    inspect.appendChild(head(`Layer ${D.layers[l]}`, `${TRAINED.find(m => m.key === state.model).name} captions, epoch ${ei}`));
+    const c = document.createElement('canvas');
+    c.id = 'layerCanvas';
+    inspect.appendChild(c);
+    inspect.insertAdjacentHTML('beforeend', `<div class="subhead">Score on all ${fmtCount(D.labels.length)} held-out images</div>`);
+    inspect.appendChild(scoreBars(stepScores(state.model, ei, l)));
+    const picked = state.view.picked;
+    inspect.insertAdjacentHTML('beforeend', `<div class="subhead">${picked === null ? 'Click a point to see its 10 nearest of these 48' : '10 nearest of these 48'}</div>`);
+    if (picked !== null) {
+      inspect.appendChild(dotKey());
+      const strip = document.createElement('div');
+      strip.className = 'strip';
+      const q = S.sample[picked];
+      const qbox = document.createElement('div'); qbox.className = 'thumb';
+      qbox.appendChild(thumb(q, 46)); qbox.style.outline = `2px solid ${C.crimson}`; qbox.style.borderRadius = '4px';
+      strip.appendChild(qbox);
+      for (const j of S.models[state.model].local[ei][l][picked]) {
+        const box = document.createElement('div'); box.className = 'thumb';
+        box.appendChild(thumb(S.sample[j], 38)); box.appendChild(sharedDots(S.sample[j], q));
+        strip.appendChild(box);
+      }
+      inspect.appendChild(strip);
+    }
+    layerCanvasSetup(c);
+    return;
+  }
+  // point view
+  const i = state.view.i, t = S.sample[i], [shape, color, pos] = labelOf(t);
+  inspect.appendChild(head('One image, every layer', `${TRAINED.find(m => m.key === state.model).name} captions, epoch ${ei}`));
+  const ph = document.createElement('div'); ph.className = 'point-head';
+  ph.appendChild(thumb(t, 72));
+  ph.insertAdjacentHTML('beforeend', `<div class="chips">
+    <span class="chip"><span class="dot" style="background:${C.blue}"></span>${D.attributes.shape[shape]}</span>
+    <span class="chip"><span class="swatch" style="background:${SWATCH[color]}"></span>${D.attributes.color[color]}</span>
+    <span class="chip">${ARROW[pos]} ${D.attributes.position[pos]}</span></div>`);
+  inspect.appendChild(ph);
+  inspect.insertAdjacentHTML('beforeend', `<div class="subhead">10 nearest of all ${fmtCount(D.labels.length)} held-out images</div>`);
+  inspect.appendChild(dotKey());
+  const rows = document.createElement('div'); rows.className = 'rows';
+  for (let l = L - 1; l >= 0; l--) {
+    const nbrs = S.models[state.model].neighbors[ei][l][i];
+    const row = document.createElement('div'); row.className = 'row';
+    row.insertAdjacentHTML('beforeend', `<div class="row-name">${D.layers[l]}</div>`);
+    const strip = document.createElement('div'); strip.className = 'strip';
+    nbrs.forEach(j => { const b = document.createElement('div'); b.className = 'thumb'; b.appendChild(thumb(j, 30)); b.appendChild(sharedDots(j, t)); strip.appendChild(b); });
+    row.appendChild(strip);
+    const mini = document.createElement('div'); mini.className = 'mini';
+    DETAILS.forEach((a, k) => {
+      const n = nbrs.filter(j => labelOf(j)[k] === labelOf(t)[k]).length;
+      mini.insertAdjacentHTML('beforeend', `<div class="bar-track" style="height:6px" title="${a}"><div class="bar-fill" style="width:${n * 10}%;background:${DETAIL_COLOR[a]}"></div></div><span class="num">${n}/10</span>`);
+    });
+    row.appendChild(mini);
+    rows.appendChild(row);
+  }
+  inspect.appendChild(rows);
+}
+
+/* ---------- layer view canvas ---------- */
+let LC = null;
+function layerCanvasSetup(c) {
+  LC = {canvas: c, pts: []};
+  c.addEventListener('mousemove', ev => {
+    const hit = layerHit(ev);
+    c.style.cursor = hit !== null ? 'pointer' : 'default';
+    setHover(hit !== null ? {type: 'point', i: hit, l: state.view.l} : null, ev);
+  });
+  c.addEventListener('mouseleave', () => setHover(null));
+  c.addEventListener('click', ev => {
+    const hit = layerHit(ev);
+    state.view.picked = hit === state.view.picked ? null : hit;
+    renderInspect(); redrawStack();
+  });
+  drawLayerCanvas();
+}
+function layerHit(ev) {
+  const rect = LC.canvas.getBoundingClientRect(), x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+  let best = null, bestD = 14;
+  LC.pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bestD) { bestD = d; best = i; } });
+  return best;
+}
+function drawLayerCanvas() {
+  if (!LC || !document.body.contains(LC.canvas)) return;
+  const size = Math.min(LC.canvas.parentElement.clientWidth, 480), m = 28;
+  const ctx = setupCanvas(LC.canvas, size, size);
+  const l = state.view.l, e = state.epoch, ei = shownEpoch(), model = state.model;
+  ctx.fillStyle = '#F8F9FB'; ctx.fillRect(m, m, size - 2 * m, size - 2 * m);
+  ctx.strokeStyle = '#E3E8EE'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(size / 2, m); ctx.lineTo(size / 2, size - m); ctx.moveTo(m, size / 2); ctx.lineTo(size - m, size / 2); ctx.stroke();
+  ctx.fillStyle = '#6E7C8C'; ctx.font = '12px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+  ctx.fillText('PC 1 →', size - m - 44, size - 9);
+  ctx.save(); ctx.translate(14, m + 44); ctx.rotate(-Math.PI / 2); ctx.fillText('PC 2 →', 0, 0); ctx.restore();
+  const span = size - 2 * m;
+  LC.pts = Array.from({length: N}, (_, i) => { const [u, v] = uv(model, e, l, i); return [m + (u + 1) / 2 * span, m + (1 - (v + 1) / 2) * span]; });
+  const focus = focusPoint(), picked = state.view.picked;
+  const nbrs = new Set(picked !== null ? S.models[model].local[ei][l][picked] : []);
+  if (picked !== null) {
+    ctx.strokeStyle = 'rgba(212,136,30,0.9)'; ctx.lineWidth = 1.6;
+    for (const j of nbrs) { ctx.beginPath(); ctx.moveTo(...LC.pts[picked]); ctx.lineTo(...LC.pts[j]); ctx.stroke(); }
+  }
+  LC.pts.forEach((p, i) => {
+    let alpha = matchesFilter(i) ? 1 : 0.12, ring = null, r = 8;
+    if (picked !== null && i !== picked && !nbrs.has(i)) alpha = Math.min(alpha, 0.3);
+    if (nbrs.has(i)) ring = {color: C.ochre, width: 2.6};
+    if (i === picked) ring = {color: C.crimson, width: 2.6};
+    if (state.hover && state.hover.type === 'point' && state.hover.i === i) { ring = {color: C.blue, width: 2.6}; r = 10; alpha = 1; }
+    drawGlyph(ctx, p[0], p[1], r, S.sample[i], alpha, ring);
+  });
+}
+
+/* ---------- toolbar, legend, epochs ---------- */
+function buildToolbar() {
+  TRAINED.forEach(m => {
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="swatch" style="background:${m.color}"></span>${m.short}`;
+    b.title = `Trained on captions like "${m.example}"`;
+    b.onclick = () => { state.model = m.key; syncControls(); renderInspect(); redrawStack(); };
+    b.dataset.key = m.key;
+    $('modelSeg').appendChild(b);
+  });
+  const slider = $('epoch');
+  slider.max = E - 1;
+  slider.oninput = () => { stopPlay(); state.epoch = Number(slider.value); syncControls(); renderInspect(); redrawStack(); };
+  $('play').onclick = () => state.playing ? stopPlay() : startPlay();
+}
+function syncControls() {
+  [...$('modelSeg').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.key === state.model));
+  const ei = shownEpoch(), loss = S.models[state.model].loss[ei], floor = S.models[state.model].floor[ei];
+  $('epoch').value = ei;
+  $('epochLabel').innerHTML = `<b>Epoch ${ei}</b> of ${E - 1}<br><span class="muted">${ei === 0 ? 'untrained' : `Loss ${loss.toFixed(2)} (lowest possible ${floor.toFixed(2)})`}</span>`;
+  $('play').innerHTML = state.playing
+    ? '<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="1" width="3.5" height="12" fill="#fff"/><rect x="8.5" y="1" width="3.5" height="12" fill="#fff"/></svg>'
+    : '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1 L13 7 L3 13 Z" fill="#fff"/></svg>';
+}
+let lastFrame = null, lastShown = null;
+function startPlay() {
+  if (state.epoch >= E - 1) state.epoch = 0;
+  state.playing = true; lastFrame = null; lastShown = null; syncControls();
+  requestAnimationFrame(tick);
+}
+function stopPlay() { state.playing = false; syncControls(); }
+function tick(now) {
+  if (!state.playing) return;
+  if (lastFrame !== null) state.epoch = Math.min(E - 1, state.epoch + (now - lastFrame) / 900);
+  lastFrame = now;
+  redrawStack();
+  if (state.view && state.view.type === 'layer') drawLayerCanvas();
+  if (shownEpoch() !== lastShown) { lastShown = shownEpoch(); syncControls(); if (state.view) renderInspect(); }
+  if (state.epoch >= E - 1) { stopPlay(); renderInspect(); return; }
+  requestAnimationFrame(tick);
+}
+
+function shapeIcon(s, color = C.ink) {
+  const p = s === 0 ? '<circle cx="8" cy="8" r="6"/>' : s === 1 ? '<rect x="2.5" y="2.5" width="11" height="11"/>' : '<path d="M8 1.5 L14.5 13.5 L1.5 13.5 Z"/>';
+  return `<svg width="16" height="16" viewBox="0 0 16 16" fill="${color}">${p}</svg>`;
+}
+function buildLegend() {
+  const row = $('legend');
+  const groups = [
+    ['Shape', D.attributes.shape.map((n, v) => [0, v, shapeIcon(v), n])],
+    ['Color', D.attributes.color.map((n, v) => [1, v, `<span class="swatch" style="background:${SWATCH[v]}"></span>`, n])],
+    ['Position', D.attributes.position.map((n, v) => [2, v, `<b style="color:${C.ink}">${ARROW[v]}</b>`, n])],
+  ];
+  groups.forEach(([title, items]) => {
+    const g = document.createElement('div');
+    g.innerHTML = `<span class="group-label">${title}</span>`;
+    const keys = document.createElement('span'); keys.className = 'keys';
+    items.forEach(([k, v, icon, name]) => {
+      const b = document.createElement('button');
+      b.className = 'key';
+      b.innerHTML = `${icon}<span>${name}</span>`;
+      const set = f => { state.filter = f; redrawStack(); drawLayerCanvas(); };
+      b.onmouseenter = b.onfocus = () => set({k, v});
+      b.onmouseleave = b.onblur = () => set(null);
+      b.onclick = () => {
+        const same = state.lockedFilter && state.lockedFilter.k === k && state.lockedFilter.v === v;
+        state.lockedFilter = same ? null : {k, v};
+        row.querySelectorAll('.key').forEach(x => x.classList.remove('on'));
+        if (!same) b.classList.add('on');
+        redrawStack(); drawLayerCanvas();
+      };
+      keys.appendChild(b);
+    });
+    g.appendChild(keys);
+    row.appendChild(g);
+  });
+}
+
+/* ---------- experiment section ---------- */
+function buildExperiment() {
+  S.sample.filter((_, i) => i % 4 === 0).forEach(t => {
+    const d = document.createElement('div'); d.className = 'sample';
+    d.appendChild(thumb(t, 84));
+    const [shape, color, pos] = labelOf(t);
+    d.insertAdjacentHTML('beforeend', `<div>${D.attributes.color[color]} ${D.attributes.shape[shape]}<br>${ARROW[pos]} ${D.attributes.position[pos]}</div>`);
+    $('samples').appendChild(d);
+  });
+  $('captionTable').innerHTML = MODELS.map(m => `<tr><td><span class="swatch" style="background:${m.color}"></span> ${m.name}</td><td>${m.count ? `<span class="mono">${m.example}</span>` : 'none (random weights)'}</td><td>${m.count || '—'}</td></tr>`).join('');
+}
+
+/* ---------- more results ---------- */
+function buildMore() {
+  D.layers.forEach((name, l) => {
+    const b = document.createElement('button');
+    b.textContent = name; b.dataset.l = l;
+    b.onclick = () => { state.moreLayer = l; renderMore(); };
+    $('layerSeg').appendChild(b);
+  });
+  const legendItem = m => `<span><svg width="30" height="10"><line x1="1" x2="29" y1="5" y2="5" stroke="${m.color}" stroke-width="2.5" stroke-dasharray="${m.dash}"/></svg>${m.name}</span>`;
+  $('modelLegend').innerHTML = MODELS.map(legendItem).join('');
+  $('trainLegend').innerHTML = TRAINED.map(legendItem).join('');
+  [...$('ySeg').children].forEach(b => b.onclick = () => {
+    state.yFit = b.dataset.fit === '1';
+    Object.keys(chartZoom).forEach(k => delete chartZoom[k]);
+    renderMore();
+  });
+  attachZoom($('layerCharts')); attachZoom($('epochCharts'));
+  const seeds = D.seeds.length;
+  $('heatNote').textContent = `Scores on all ${fmtCount(D.labels.length)} held-out images${seeds > 1 ? `, averaged over ${seeds} seeds with the lowest and highest underneath` : ''}. Outlined cells are details the model's captions mention.`;
+  $('trainNote').textContent = `Seed ${S.seed}. Every model starts from the same untrained network at epoch 0.`;
+  renderMore();
+}
+const chartZoom = {}, chartMeta = {};
+function niceTicks(lo, hi) {
+  const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Number(v.toFixed(6)));
+  return out;
+}
+function yRange(id, values) {
+  if (chartZoom[id]) return chartZoom[id];
+  const lo = Math.min(...values), hi = Math.max(...values);
+  if (state.yFit) { const pad = Math.max((hi - lo) * 0.12, 0.02); return [lo - pad, hi + pad]; }
+  return [Math.min(0, Math.floor(lo * 10) / 10), Math.max(1, hi)];
+}
+function lineChart(id, title, color, xs, series, xLabel) {
+  const W = 340, H = 230, left = 42, right = 22, top = 12, bottom = 34;
+  const [lo, hi] = yRange(id, series.flatMap(s => s.values));
+  chartMeta[id] = {lo, hi, top, H, bottom};
+  const x = i => left + i * (W - left - right) / Math.max(1, xs.length - 1);
+  const y = v => top + (1 - (v - lo) / (hi - lo)) * (H - top - bottom);
+  const digits = hi - lo < 0.2 ? 3 : 2;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}"><defs><clipPath id="clip-${id}"><rect x="${left}" y="${top - 4}" width="${W - left - right + 8}" height="${H - top - bottom + 8}"/></clipPath></defs>`;
+  niceTicks(lo, hi).forEach(t => {
+    s += `<line x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}" stroke="${t === 0 ? '#B9C3CE' : '#EDF0F4'}"/>`;
+    s += `<text x="${left - 6}" y="${y(t) + 4}" font-size="10" text-anchor="end" fill="#6E7C8C">${Number(t.toFixed(digits))}</text>`;
+  });
+  const every = Math.ceil(xs.length / 6);
+  xs.forEach((lab, i) => { if (i % every === 0 || i === xs.length - 1) s += `<text x="${x(i)}" y="${H - 18}" font-size="10" text-anchor="middle" fill="#6E7C8C">${lab}</text>`; });
+  s += `<text x="${(left + W - right) / 2}" y="${H - 3}" font-size="10" text-anchor="middle" fill="#6E7C8C">${xLabel}</text>`;
+  s += `<g clip-path="url(#clip-${id})">`;
+  series.forEach(({model, values}) => {
+    s += `<polyline fill="none" stroke="${model.color}" stroke-width="2" stroke-dasharray="${model.dash}" stroke-linejoin="round" points="${values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>`;
+    values.forEach((v, i) => s += `<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="transparent"><title>${model.name}, ${xs[i]}: ${v.toFixed(3)}</title></circle><circle cx="${x(i)}" cy="${y(v)}" r="2.4" fill="${model.color}" pointer-events="none"/>`);
+  });
+  s += `</g><rect class="brush" x="${left}" width="${W - left - right}" y="0" height="0" fill="rgba(31,95,168,0.12)" stroke="rgba(31,95,168,0.5)" style="display:none"/>`;
+  const zoomed = chartZoom[id] ? ' <small>(zoomed)</small>' : '';
+  return `<div class="chart" data-chart="${id}"><div class="chart-title"><span class="dot" style="background:${color}"></span>${title}${zoomed}</div>${s}</svg></div>`;
+}
+function svgY(svg, ev) {
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse()).y;
+}
+function attachZoom(container) {
+  let drag = null;
+  const clampY = (m, v) => Math.max(m.top, Math.min(m.H - m.bottom, v));
+  container.addEventListener('mousedown', ev => {
+    const svg = ev.target.closest('svg'); if (!svg) return;
+    const id = svg.closest('.chart').dataset.chart, m = chartMeta[id];
+    drag = {svg, id, y0: clampY(m, svgY(svg, ev))};
+    ev.preventDefault();
+  });
+  window.addEventListener('mousemove', ev => {
+    if (!drag) return;
+    const m = chartMeta[drag.id], yv = clampY(m, svgY(drag.svg, ev)), b = drag.svg.querySelector('.brush');
+    b.setAttribute('y', Math.min(yv, drag.y0)); b.setAttribute('height', Math.abs(yv - drag.y0)); b.style.display = 'block';
+  });
+  window.addEventListener('mouseup', ev => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const m = chartMeta[d.id], yv = clampY(m, svgY(d.svg, ev));
+    if (Math.abs(yv - d.y0) < 6) { d.svg.querySelector('.brush').style.display = 'none'; return; }
+    const value = py => m.lo + (1 - (py - m.top) / (m.H - m.top - m.bottom)) * (m.hi - m.lo);
+    chartZoom[d.id] = [value(Math.max(yv, d.y0)), value(Math.min(yv, d.y0))];
+    renderMore();
+  });
+  container.addEventListener('dblclick', ev => {
+    const c = ev.target.closest('.chart');
+    if (c) { delete chartZoom[c.dataset.chart]; renderMore(); }
+  });
+}
+function renderMore() {
+  const l = state.moreLayer, layer = D.layers[l];
+  [...$('layerSeg').children].forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.l) === l));
+  let html = '<tr><th>Captions</th>' + DETAILS.map(a => `<th><span class="dot" style="display:inline-block;background:${DETAIL_COLOR[a]}"></span> ${a}</th>`).join('') + '</tr>';
+  MODELS.forEach(m => {
+    html += `<tr><th>${m.name}</th>` + DETAILS.map(a => {
+      const v = D.scores[m.key][layer][a], avg = mean(v);
+      const range = v.length > 1 ? `<small>${Math.min(...v).toFixed(2)}–${Math.max(...v).toFixed(2)}</small>` : '';
+      return `<td class="${m.captioned.includes(a) ? 'captioned' : ''}" style="background:rgba(31,95,168,${(clamp01(avg) * 0.5).toFixed(3)})">${avg.toFixed(2)}${range}</td>`;
+    }).join('') + '</tr>';
+  });
+  $('heat').innerHTML = html;
+  [...$('ySeg').children].forEach(b => b.setAttribute('aria-pressed', (b.dataset.fit === '1') === state.yFit));
+  $('layerCharts').innerHTML = DETAILS.map(a => lineChart(`layer-${a}`, `Detail: ${a}`, DETAIL_COLOR[a], D.layers,
+    MODELS.map(m => ({model: m, values: D.layers.map(ly => mean(D.scores[m.key][ly][a]))})), 'layer')).join('');
+  const epochs = Array.from({length: E}, (_, e) => e);
+  $('epochCharts').innerHTML = DETAILS.map(a => lineChart(`epoch-${a}`, `Detail: ${a}`, DETAIL_COLOR[a], epochs,
+    TRAINED.map(m => ({model: m, values: epochs.map(e => S.models[m.key].scores[e][l][a])})), 'epoch')).join('');
+}
+
+/* ---------- start ---------- */
+atlas.onload = () => {
+  $('quick').hidden = !D.quick;
+  $('stackNote').textContent = `${N} held-out images, projected to 2D with PCA at each layer (seed ${S.seed})`;
+  buildExperiment(); buildToolbar(); buildLegend(); buildMore();
+  syncControls(); renderInspect(); redrawStack();
+  new ResizeObserver(() => { redrawStack(); drawLayerCanvas(); }).observe(stack.parentElement);
+};
+atlas.src = D.atlas;
+</script>
+</body>
+</html>
