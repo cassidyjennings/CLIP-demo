@@ -26,3 +26,9 @@ Open the notebook in Colab, choose a T4 GPU, and run all cells. Weights and resu
 `Shapes.Dataset.Fall.2026` from [surajrdy/hw4-dataset](https://github.com/surajrdy/hw4-dataset), MIT License,
 Copyright (c) 2026 Suraj. The notebook downloads it; it is not stored in this repository. The demo embeds
 5,000 of its images and includes the full license notice.
+
+## Writing
+
+Write in the files under `content/` (sections) and `content/notes/` (side-panel notes), then run
+`python dev/rebuild_demo.py`. It builds `outputs/preview_demo.html` from the data in `results/demo.html`.
+Each file's first line says where its text appears. Empty files keep the placeholder or show nothing.
