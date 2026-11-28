@@ -1,4 +1,4 @@
-# CLIP-demo - MIT 6.796 Mini-Project
+# Tiny CLIP Demo - MIT 6.796 Mini-Project
 
 A tiny CLIP-style model, trained from scratch on images of colored shapes, to investigate whether
 **captions determine which details organize a model's image representation.**
