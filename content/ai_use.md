@@ -1,2 +1,2 @@
 <!-- Appears in: Acknowledgements section, under 'Use of AI'. Write below this line. Leave empty to show nothing. -->
-
+After coming up with and writing a specification document for this idea, I used Claude Code to write the code for the Colab notebook and this HTML page. I read over the Colab notebook to validate and understand the approach Claude took in designing this experiment. After running the code and generating the results, I iteratively guided Claude in refining the design of this interactive demo. All of the written material on this page is my own, and was not generated with AI.
