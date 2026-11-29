@@ -9,9 +9,10 @@ Usage (from the project folder):
 Writing: each file in content/ fills one section, and content/notes/ fills the side panel.
 Supported formatting: blank line between paragraphs, **bold**, *italic*, `code`,
 [link text](https://...), lines starting with "- " (bullets) or "1. " (numbered),
-"## " for a small heading, markdown tables (header row, then a |---| row). HTML comments <!-- ... --> are ignored. An empty file keeps the
-dashed placeholder (sections) or shows nothing (notes).
+"## " for a small heading, markdown tables (header row, then a |---| row). an <img ...> tag on its own line (its file must be saved in dev/assets/). HTML comments <!-- ... -->
+are ignored. An empty file keeps the dashed placeholder (sections) or shows nothing (notes).
 """
+import base64
 import html
 import json
 import re
@@ -20,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
+ASSETS = ROOT / "dev" / "assets"
 LAYERS = ["conv1", "conv2", "conv3", "conv4", "output"]
 
 
@@ -32,6 +34,25 @@ def inline(text):
     return text
 
 
+def figure(tag):
+    """Turn an <img> tag (as GitHub's editor inserts it) into an image stored inside the page.
+
+    The file must already be in dev/assets/, named after the last part of the image address.
+    """
+    attributes = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+    name = attributes.get("src", "").rstrip("/").split("/")[-1].split(".")[0]
+    matches = sorted(ASSETS.glob(f"{name}.*")) if name else []
+    if not matches:
+        sys.exit(f"Image not found: save {attributes.get('src')} into dev/assets/ as {name}.png (or .jpg)")
+    kind = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif"}[matches[0].suffix.lower()]
+    data = base64.b64encode(matches[0].read_bytes()).decode()
+    alt = attributes.get("alt", "")
+    if alt in ("", "image"):
+        alt = "Figure; see the caption below"
+    width = f' width="{int(attributes["width"])}"' if attributes.get("width", "").isdigit() else ""
+    return f'<div class="figure"><img src="data:image/{kind};base64,{data}" alt="{html.escape(alt)}"{width}></div>'
+
+
 def markdown(text):
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S).strip()
     out = []
@@ -39,7 +60,9 @@ def markdown(text):
         lines = [l.strip() for l in block.strip().splitlines() if l.strip()]
         if not lines:
             continue
-        if len(lines) > 1 and all(l.startswith("|") for l in lines) and re.fullmatch(r"\|[\s:|-]+\|", lines[1]):
+        if len(lines) == 1 and re.fullmatch(r"<img\s[^>]*>", lines[0]):
+            out.append(figure(lines[0]))
+        elif len(lines) > 1 and all(l.startswith("|") for l in lines) and re.fullmatch(r"\|[\s:|-]+\|", lines[1]):
             rows = [[inline(c.strip()) for c in l.strip("|").split("|")] for l in [lines[0], *lines[2:]]]
             head = "".join(f"<th>{c}</th>" for c in rows[0])
             body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows[1:])

@@ -41,9 +41,15 @@
   .prose { margin: 14px 0; }
   .prose p { margin: 0 0 12px; }
   .prose h3 { margin-top: 18px; }
+  .prose .figure { text-align: center; margin: 22px 0 10px; }
+  .prose .figure img { max-width: 100%; height: auto; }
+  .prose .figure + p { text-align: center; font-size: .95rem; color: var(--ink-soft); margin-bottom: 22px; }
+  /* A paragraph right after a table is its caption */
+  .prose div:has(> table) > table { margin-bottom: 10px; }
+  .prose div:has(> table) + p { text-align: center; font-size: .95rem; font-style: italic; color: var(--ink-soft); margin-bottom: 22px; }
   .prose table { font-size: 1rem; margin: 4px auto 16px; min-width: min(640px, 100%); }
-  .prose h3:has(+ div > table) { text-align: center; }
   .centered { text-align: center; }
+  .centered h3 { text-align: left; }
   .centered .control-row { justify-content: center; }
   .placeholder { margin: 14px 0; border: 2px dashed #C3CCD6; border-radius: 8px; padding: 18px; color: var(--ink-soft); background: var(--wash); font-style: italic; }
 
@@ -786,9 +792,9 @@ function buildToolbar() {
 }
 function syncControls() {
   [...$('modelSeg').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.key === state.model));
-  const ei = shownEpoch(), loss = S.models[state.model].loss[ei], floor = S.models[state.model].floor[ei];
+  const ei = shownEpoch(), loss = S.models[state.model].loss[ei];
   $('epoch').value = ei;
-  $('epochLabel').innerHTML = `<b>Epoch ${ei}</b> of ${E - 1}<br><span class="muted">${ei === 0 ? 'untrained' : `Loss ${loss.toFixed(2)} (lowest possible ${floor.toFixed(2)})`}</span>`;
+  $('epochLabel').innerHTML = `<b>Epoch ${ei}</b> of ${E - 1}<br><span class="muted">${ei === 0 ? 'untrained' : `Loss ${loss.toFixed(2)}`}</span>`;
   $('play').innerHTML = state.playing
     ? '<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="1" width="3.5" height="12" fill="#fff"/><rect x="8.5" y="1" width="3.5" height="12" fill="#fff"/></svg>'
     : '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1 L13 7 L3 13 Z" fill="#fff"/></svg>';
