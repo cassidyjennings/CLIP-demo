@@ -6,7 +6,7 @@ One family of architectures architecture that has a very clear tie to representa
 
 <img width="842" height="548" alt="image" src="https://github.com/user-attachments/assets/994f48dd-dfa0-4dab-ac02-15b8f96b9086" />
 
-*Figure 1: CLIP's contrastive pre-training approach. Reproduced from Radford et al. (2021), Figure 1.*
+*Figure 1: CLIP's contrastive pre-training approach. Reproduced from [Radford et al. (2021)](https://arxiv.org/abs/2103.00020), Figure 1.*
 
 In the figure, the diagonal in the matrix of pairwise similarities between the image and text encodings represents the positive pairs whose similarity we want to maximize, and the off-diagonal entries represent the false pairs whose similarity we want to minimize. 
 
