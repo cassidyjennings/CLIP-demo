@@ -630,7 +630,24 @@ function dotKey() {
   return k;
 }
 
+// Rebuilding the panel (every epoch during playback) briefly shortens it, which makes the browser
+// pull the scroll position up. Hold its height while rebuilding, and keep the scroll for the same view.
+let inspectKey = null;
 function renderInspect() {
+  const v = state.view;
+  const key = v ? `${v.type} ${v.type === 'layer' ? v.l : v.i}` : `none ${JSON.stringify(state.lockedFilter)}`;
+  const same = key === inspectKey;
+  const panelTop = inspect.scrollTop, pageX = window.scrollX, pageY = window.scrollY;
+  if (same) inspect.style.minHeight = `${inspect.offsetHeight}px`;
+  buildInspect();
+  inspect.style.minHeight = '';
+  inspect.scrollTop = same ? panelTop : 0;
+  if (same && window.scrollY !== pageY) window.scrollTo({left: pageX, top: pageY, behavior: 'instant'});
+  inspectKey = key;
+}
+// Scrolling moves things out from under a still mouse, so drop the hover highlight and tooltip.
+window.addEventListener('scroll', () => { if (state.hover) setHover(null); else hideTip(); }, {capture: true, passive: true});
+function buildInspect() {
   hideTip();
   inspect.replaceChildren();
   const ei = shownEpoch();
