@@ -95,7 +95,8 @@ def fill(template):
         filled.append(name)
         return f'<div class="prose">{body}</div>'
 
-    template = re.sub(r'<!--SLOT:(\w+)-->\s*<div class="placeholder">.*?</div>', slot, template, flags=re.S)
+    # A slot may be followed by a dashed placeholder; slots without one show nothing until written.
+    template = re.sub(r'<!--SLOT:(\w+)-->(?:\s*<div class="placeholder">.*?</div>)?', slot, template, flags=re.S)
     notes_dir = CONTENT / "notes"
     notes = {
         "start": read(notes_dir / "start.md"),

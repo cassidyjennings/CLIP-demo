@@ -114,9 +114,7 @@
 
   .strip { display: flex; flex-wrap: wrap; gap: 6px; }
   .grid10 { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-  .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; flex: 1; }
-  .grid10 canvas, .grid5 canvas { width: 100% !important; height: auto !important; aspect-ratio: 1; }
-  .layer-nbrs { display: flex; gap: 14px; align-items: flex-start; }
+  .grid10 canvas { width: 100% !important; height: auto !important; aspect-ratio: 1; }
   .thumb { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .thumb canvas { border-radius: 3px; image-rendering: pixelated; display: block; }
   .dots { display: flex; gap: 2px; justify-content: center; }
@@ -247,6 +245,7 @@
     <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
     <p class="muted" id="heatNote"></p>
     </div>
+    <!--SLOT:results_final_scores-->
 
     <h3>Final scores by layer</h3>
     <div class="control-row">
@@ -255,6 +254,7 @@
     </div>
     <div class="model-legend" id="modelLegend"></div>
     <div class="chart-grid" id="layerCharts"></div>
+    <!--SLOT:results_by_layer-->
 
     <h3>Scores during training</h3>
     <div class="control-row">
@@ -265,6 +265,7 @@
     <p class="muted" id="trainNote"></p>
     <div class="model-legend" id="trainLegend"></div>
     <div class="chart-grid" id="epochCharts"></div>
+    <!--SLOT:results_training-->
   </div>
 </details>
 
@@ -459,7 +460,6 @@ const inPlane = (l, x, y) => Math.abs(x - G.cx) / G.w + Math.abs(y - G.cy[l]) / 
 function focusPoint() {
   if (state.hover && state.hover.type === 'point') return state.hover.i;
   if (state.view && state.view.type === 'point') return state.view.i;
-  if (state.view && state.view.type === 'layer' && state.view.picked !== null) return state.view.picked;
   return null;
 }
 
@@ -470,7 +470,6 @@ function drawStack() {
   const focus = focusPoint();
   const pickedLayer = state.view && state.view.type === 'layer' ? state.view.l : null;
   const hoverPlane = state.hover && state.hover.type === 'plane' ? state.hover.l : null;
-  const neighborSet = new Set(pickedLayer !== null && state.view.picked !== null ? S.models[model].local[ei][pickedLayer][state.view.picked] : []);
   const pts = D.layers.map((_, l) => Array.from({length: N}, (_, i) => toScreen(l, uv(model, e, l, i))));
 
   // planes, bottom (conv1) to top (output)
@@ -525,8 +524,7 @@ function drawStack() {
     for (let i = 0; i < N; i++) {
       const [x, y] = pts[l][i];
       let alpha = matchesFilter(i) ? 1 : 0.12, ring = null, r = G.r;
-      if (focus !== null && i !== focus && !(l === pickedLayer && neighborSet.has(i))) alpha = Math.min(alpha, 0.28);
-      if (l === pickedLayer && neighborSet.has(i)) ring = {color: C.ochre, width: 2.4};
+      if (focus !== null && i !== focus) alpha = Math.min(alpha, 0.28);
       if (i === focus) { r = G.r * 1.5; ring = {color: state.hover && state.hover.i === i ? C.blue : C.crimson, width: 2.4, fill: 'rgba(255,255,255,0.9)'}; alpha = 1; }
       drawGlyph(ctx, x, y, r, S.sample[i], alpha, ring);
     }
@@ -559,7 +557,7 @@ stack.addEventListener('click', ev => {
   const rect = stack.getBoundingClientRect();
   const hit = stackHit(ev.clientX - rect.left, ev.clientY - rect.top);
   if (!hit) return;
-  state.view = hit.type === 'point' ? {type: 'point', i: hit.i} : {type: 'layer', l: hit.l, picked: null};
+  state.view = hit.type === 'point' ? {type: 'point', i: hit.i} : {type: 'layer', l: hit.l};
   clearLegend();
   renderInspect(); redrawStack();
 });
@@ -686,25 +684,7 @@ function buildInspect() {
     inspect.appendChild(c);
     inspect.insertAdjacentHTML('beforeend', `<div class="subhead">Score on all ${fmtCount(D.labels.length)} held-out images</div>`);
     inspect.appendChild(scoreBars(stepScores(state.model, ei, l)));
-    const picked = state.view.picked;
-    inspect.insertAdjacentHTML('beforeend', `<div class="subhead">${picked === null ? 'Click a point to see its 10 nearest of these 48' : '10 nearest of these 48'}</div>`);
-    if (picked !== null) {
-      inspect.appendChild(dotKey());
-      const wrap = document.createElement('div'); wrap.className = 'layer-nbrs';
-      const q = S.sample[picked];
-      const qbox = document.createElement('div'); qbox.className = 'thumb';
-      const qc = thumb(q, 64); qc.style.outline = `2px solid ${C.crimson}`; qc.style.outlineOffset = '2px';
-      qbox.appendChild(qc);
-      wrap.appendChild(qbox);
-      const grid = document.createElement('div'); grid.className = 'grid5';
-      for (const j of S.models[state.model].local[ei][l][picked]) {
-        const box = document.createElement('div'); box.className = 'thumb';
-        box.appendChild(thumb(S.sample[j], 40)); box.appendChild(sharedDots(S.sample[j], q));
-        grid.appendChild(box);
-      }
-      wrap.appendChild(grid);
-      inspect.appendChild(wrap);
-    }
+    inspect.insertAdjacentHTML('beforeend', `<p class="muted">Click a point to see its 10 nearest of all ${fmtCount(D.labels.length)} held-out images at each layer.</p>`);
     layerCanvasSetup(c);
     return;
   }
@@ -752,7 +732,10 @@ function layerCanvasSetup(c) {
   c.addEventListener('mouseleave', () => setHover(null));
   c.addEventListener('click', ev => {
     const hit = layerHit(ev);
-    state.view.picked = hit === state.view.picked ? null : hit;
+    if (hit === null) return;
+    state.view = {type: 'point', i: hit};
+    state.hover = null;
+    clearLegend();
     renderInspect(); redrawStack();
   });
   drawLayerCanvas();
@@ -776,17 +759,8 @@ function drawLayerCanvas() {
   ctx.save(); ctx.translate(14, m + 44); ctx.rotate(-Math.PI / 2); ctx.fillText('PC 2 →', 0, 0); ctx.restore();
   const span = size - 2 * m;
   LC.pts = Array.from({length: N}, (_, i) => { const [u, v] = uv(model, e, l, i); return [m + (u + 1) / 2 * span, m + (1 - (v + 1) / 2) * span]; });
-  const focus = focusPoint(), picked = state.view.picked;
-  const nbrs = new Set(picked !== null ? S.models[model].local[ei][l][picked] : []);
-  if (picked !== null) {
-    ctx.strokeStyle = 'rgba(212,136,30,0.9)'; ctx.lineWidth = 1.6;
-    for (const j of nbrs) { ctx.beginPath(); ctx.moveTo(...LC.pts[picked]); ctx.lineTo(...LC.pts[j]); ctx.stroke(); }
-  }
   LC.pts.forEach((p, i) => {
     let alpha = matchesFilter(i) ? 1 : 0.12, ring = null, r = 8;
-    if (picked !== null && i !== picked && !nbrs.has(i)) alpha = Math.min(alpha, 0.3);
-    if (nbrs.has(i)) ring = {color: C.ochre, width: 2.6};
-    if (i === picked) ring = {color: C.crimson, width: 2.6};
     if (state.hover && state.hover.type === 'point' && state.hover.i === i) { ring = {color: C.blue, width: 2.6}; r = 10; alpha = 1; }
     drawGlyph(ctx, p[0], p[1], r, S.sample[i], alpha, ring);
   });
