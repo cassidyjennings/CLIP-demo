@@ -243,7 +243,6 @@
     <h3>Final scores</h3>
     <div class="control-row"><div><span class="group-label">Layer</span><div class="seg layer-seg"></div></div></div>
     <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
-    <p class="muted" id="heatNote"></p>
     </div>
     <!--SLOT:results_final_scores-->
 
@@ -262,7 +261,6 @@
       <div><span class="group-label">Y axis</span><div class="seg y-seg"><button data-fit="0">0 to 1</button><button data-fit="1">Fit to data</button></div></div>
       <span class="muted">Drag up or down on a chart to zoom in. Double-click to reset.</span>
     </div>
-    <p class="muted" id="trainNote"></p>
     <div class="model-legend" id="trainLegend"></div>
     <div class="chart-grid" id="epochCharts"></div>
     <!--SLOT:results_training-->
@@ -884,9 +882,6 @@ function buildMore() {
     renderMore();
   });
   attachZoom($('layerCharts')); attachZoom($('epochCharts'));
-  const seeds = D.seeds.length;
-  $('heatNote').textContent = `Scores on all ${fmtCount(D.labels.length)} held-out images${seeds > 1 ? `, averaged over ${seeds} seeds with the lowest and highest underneath` : ''}. Outlined cells are details the model's captions mention.`;
-  $('trainNote').textContent = `Seed ${S.seed}. Every model starts from the same untrained network at epoch 0.`;
   renderMore();
 }
 const chartZoom = {}, chartMeta = {};
