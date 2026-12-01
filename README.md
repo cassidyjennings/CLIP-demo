@@ -29,8 +29,3 @@ Open the notebook in Colab, choose a T4 GPU, and run all cells. Weights and resu
 Copyright (c) 2026 Suraj. The notebook downloads it in the session, but it is not stored in this repository. 
 The demo embeds and displays 5,000 of its images and restates the full license notice at the bottom.
 
-## Writing
-
-Write in the files under `content/` (sections) and `content/notes/` (side-panel notes), then run
-`python dev/rebuild_demo.py`. It builds `outputs/preview_demo.html` from the data in `results/demo.html`.
-Each file's first line says where its text appears. Empty files keep the placeholder or show nothing.
